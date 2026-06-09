@@ -5,6 +5,27 @@ description: Creates, updates, and deploys generative pages (genux) for Power Ap
 
 # Power Apps Generative Pages Builder
 
+## Setup — Plugin Path (REQUIRED before first use)
+
+This prompt references the locally cloned `power-platform-skills` repository.
+Before running, locate where you cloned it and set the plugin root path below.
+
+**Step 1:** Clone the plugin repository (if not already done):
+```powershell
+git clone https://github.com/microsoft/power-platform-skills.git <your-path>
+```
+Common locations:
+- Windows: `C:\CodeApps\power-platform-skills`
+- Mac/Linux: `~/CodeApps/power-platform-skills`
+
+**Step 2:** Update the four paths below to match your machine, then proceed.
+
+**PLUGIN_ROOT:** `C:\CodeApps\power-platform-skills\plugins\model-apps`
+
+> If your clone is elsewhere, replace `C:\CodeApps\power-platform-skills` in
+> every path in this file with your actual clone location before running.
+> Use forward slashes (`/`) on Mac/Linux.
+
 **Plugin source:** `C:\CodeApps\power-platform-skills\plugins\model-apps`
 **References:** `C:\CodeApps\power-platform-skills\plugins\model-apps\references\`
 **Samples:** `C:\CodeApps\power-platform-skills\plugins\model-apps\samples\`

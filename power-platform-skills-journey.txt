@@ -1,0 +1,374 @@
+================================================================================
+  POWER PLATFORM SKILLS PLUGIN — JOURNEY, SETUP & DEMO GUIDE
+  Environment: dev-test_premium_environment-ppuma_5344_2025
+  Date: June 2026
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+PART 1: WHERE WE STARTED
+────────────────────────────────────────────────────────────────────────────────
+
+Goal
+----
+Use the Microsoft open-source plugin "power-platform-skills" to build and deploy
+a generative page (genux) for a Power Apps model-driven app — without writing
+React/TypeScript code manually.
+
+Repository
+----------
+https://github.com/microsoft/power-platform-skills
+
+The plugin is specifically the "model-apps" plugin located at:
+  plugins/model-apps/
+
+What it does
+------------
+The plugin provides a /genpage skill that automates the complete workflow for
+building Power Apps generative pages:
+
+  1. Validates prerequisites (Node.js, PAC CLI, Azure CLI)
+  2. Authenticates with the Dataverse environment
+  3. Gathers page requirements interactively
+  4. Generates a plan and asks for user approval
+  5. Creates Dataverse entities if needed
+  6. Generates TypeScript RuntimeTypes from the entity schema
+  7. Generates a complete React 17 + TypeScript + Fluent UI V9 .tsx page
+  8. Deploys it via PAC CLI (pac model genpage upload)
+  9. Adds it to the app sitemap automatically
+
+What tools the plugin uses internally
+--------------------------------------
+  - react + typescript (React 17)
+  - @fluentui/react-components (Fluent UI V9)
+  - PAC CLI (pac model genpage generate-types, upload, download)
+  - Azure CLI (az) for Dataverse Web API auth
+  - Node.js scripts for entity creation
+
+
+────────────────────────────────────────────────────────────────────────────────
+PART 2: THE FIRST ISSUE — WRONG TOOL
+────────────────────────────────────────────────────────────────────────────────
+
+The README installation instruction is:
+
+  /plugin marketplace add microsoft/power-platform-skills
+  /plugin install model-apps@power-platform-skills
+
+This looks like a VS Code command, but it is NOT.
+
+The /plugin command is a Claude Code CLI slash command — it only works inside
+an interactive Claude Code terminal session (the "claude" CLI tool).
+
+When we tried to run it via GitHub Copilot in VS Code, the command was not
+recognized because GitHub Copilot does not support the Claude Code /plugin
+system.
+
+
+────────────────────────────────────────────────────────────────────────────────
+PART 3: THE SECOND ISSUE — NO CLAUDE SUBSCRIPTION
+────────────────────────────────────────────────────────────────────────────────
+
+Even though Claude Code CLI (version 2.1.168) was installed on the machine,
+the user only has a GitHub Copilot subscription — not a dedicated Anthropic
+Claude subscription.
+
+Claude Code's /plugin marketplace requires Anthropic authentication.
+
+Running:
+  claude --print "/plugin marketplace add microsoft/power-platform-skills"
+
+Returned:
+  /plugin isn't available in this environment.
+
+This confirmed that the marketplace installation path was blocked.
+
+
+────────────────────────────────────────────────────────────────────────────────
+PART 4: HOW WE MODIFIED THE GITHUB REPOSITORY APPROACH
+────────────────────────────────────────────────────────────────────────────────
+
+Instead of installing through the Claude Code marketplace, we used the
+LOCAL CLONE approach documented in the plugin README:
+
+  claude --plugin-dir /path/to/power-platform-skills/plugins/model-apps
+
+Steps taken:
+
+  1. Cloned the repository locally:
+       git clone https://github.com/microsoft/power-platform-skills.git
+                 C:\CodeApps\power-platform-skills
+
+  2. Created a .claude/settings.json in the MDA workspace to pre-approve
+     the PAC CLI, Node.js, PowerShell, and Azure CLI tool calls:
+
+       C:\CodeApps\MDA\.claude\settings.json
+       {
+         "defaultMode": "acceptEdits",
+         "permissions": {
+           "allow": ["Bash(pac *)", "Bash(node *)",
+                     "Bash(powershell *)", "Bash(az *)"]
+         }
+       }
+
+  3. Discovered that even the local --plugin-dir approach requires an
+     interactive TTY session, and the plugin's agent architecture uses
+     Claude Code-specific tools that have no equivalent in GitHub Copilot:
+
+       - Task tool (spawn sub-agents)
+       - AskUserQuestion tool
+       - EnterPlanMode / ExitPlanMode
+       - TaskCreate / TaskUpdate / TaskList
+
+  4. READ the plugin's skill definition files to understand the workflow:
+       - plugins/model-apps/skills/genpage/SKILL.md  (main orchestrator)
+       - plugins/model-apps/agents/genpage-planner.md
+       - plugins/model-apps/agents/genpage-page-builder.md
+       - plugins/model-apps/references/rules.md
+       - plugins/model-apps/samples/1-account-grid.tsx
+
+  5. Adapted the entire workflow into a GitHub Copilot .prompt.md file:
+
+       C:\CodeApps\MDA\.github\prompts\genpage.prompt.md
+
+     This file translates all phases of the Claude Code plugin into
+     instructions that GitHub Copilot agent mode can follow, referencing
+     the cloned plugin's scripts, rules, samples, and references directly.
+
+
+────────────────────────────────────────────────────────────────────────────────
+PART 5: BUILDING THE WORKING MODEL — ACCOUNT GRID PAGE
+────────────────────────────────────────────────────────────────────────────────
+
+We ran the genpage.prompt.md through GitHub Copilot agent mode with the
+argument: "Build a sortable data grid for Account records with filtering"
+
+Phase 0 — Working directory created:
+  C:\CodeApps\MDA\account-grid\
+
+Phase 0.5 — Manifest initialized:
+  node scripts/generate-page-manifest.js → wrote package.json, genpage.d.ts
+
+Phase 1a — Prerequisites validated:
+  Node.js:   v24.13.1              ✓
+  PAC CLI:   2.8.1 (≥ 2.7.0)      ✓
+  Azure CLI: xle2kor@bosch.com     ✓
+  PAC auth:  xle2kor@bosch.com     ✓
+  Environment: dev-ppuma-5344-2025 ✓
+
+Phase 1b — Requirements gathered interactively:
+  - New page (not edit)
+  - All Account columns, search box, side panel on row click
+  - Live Dataverse account entity
+  - App: CRM Model App (62619b34-fd62-f111-a826-7ced8db58c46)
+  - Solution: VibeCodeTest
+
+Phase 1c — Plan approved by user
+  Written to: C:\CodeApps\MDA\account-grid\genpage-plan.md
+
+Phase 4 — RuntimeTypes generated:
+  pac model genpage generate-types --data-sources "account"
+  Output: C:\CodeApps\MDA\account-grid\RuntimeTypes.ts
+
+Phase 5 — Page code generated:
+  Read: references/rules.md (18 critical rules)
+  Read: samples/1-account-grid.tsx (most relevant sample)
+  Read: RuntimeTypes.ts (account entity schema)
+  Verified all icon names against: references/verified-icons.txt
+  Output: C:\CodeApps\MDA\account-grid\account-grid.tsx
+
+  Features in the generated page:
+    - Fluent UI V9 DataGrid with 12 Account columns
+    - Search box filtering by name and email (real-time)
+    - Sortable columns (click header to toggle asc/desc)
+    - 25 rows per page with Previous/Next pagination
+    - Row click opens a right-side detail panel (no navigation)
+    - Detail panel shows all fields grouped by category
+    - Single-state batched fetch (Rule 14 compliance)
+    - mountNode / position:relative containing block (Rule 16-17 compliance)
+    - makeStyles with tokens throughout (no inline styles except dynamic)
+    - WCAG AA accessible (ARIA labels, keyboard navigation)
+
+Phase 6 — Deployed successfully (first attempt):
+  pac model genpage upload --app-id ... --add-to-sitemap
+  Page ID: 9a3cb929-8d33-4ec9-84f8-a76e14ba3a10
+  Status: Published, added to sitemap
+
+────────────────────────────────────────────────────────────────────────────────
+PART 6: RUNTIME ERROR AND FIX
+────────────────────────────────────────────────────────────────────────────────
+
+Error encountered in app:
+  "dataApi.retrieveMultipleRecords is not a function"
+
+Root cause (two issues):
+
+  Issue 1 — Wrong DataAPI method
+    Used: dataApi.retrieveMultipleRecords()   ← Xrm WebAPI method (not available)
+    Correct: dataApi.queryTable()              ← genpage DataAPI method
+    Results: result.entities                  ← WRONG
+    Results: result.rows                      ← CORRECT
+
+  Issue 2 — Lookup display name in $select
+    Used: select: ["owneridname"]             ← OData annotation, not selectable
+    Correct: select: ["_ownerid_value"]       ← select the FK column
+    Read display name via:
+      e["_ownerid_value@OData.Community.Display.V1.FormattedValue"]
+
+Fix applied to account-grid.tsx and redeployed:
+  pac model genpage upload --page-id 9a3cb929-8d33-4ec9-84f8-a76e14ba3a10
+  Status: Published successfully
+
+Final result: Account Grid page loads live Dataverse data correctly.
+
+
+================================================================================
+  DEMO GUIDE — PRE-CHECKS & STEP-BY-STEP INSTRUCTIONS
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+PRE-CHECKS (run these before the demo)
+────────────────────────────────────────────────────────────────────────────────
+
+Open PowerShell and run each check:
+
+  1. Verify Node.js
+       node --version
+       Expected: v18.x or higher (v24.13.1 on this machine)
+
+  2. Verify PAC CLI version
+       pac help 2>&1 | Select-String "Version"
+       Expected: Version 2.7.0 or higher (2.8.1 on this machine)
+
+  3. Verify PAC auth and active environment
+       pac auth list
+       Expected: Active (*) profile for xle2kor@bosch.com
+                 Environment: dev-test_premium_environment-ppuma_5344_2025
+
+  4. Verify Azure CLI login
+       az account show --query "user.name" -o tsv
+       Expected: xle2kor@bosch.com
+       If not logged in: az login
+
+  5. Verify the cloned plugin exists
+       Test-Path "C:\CodeApps\power-platform-skills\plugins\model-apps\skills\genpage\SKILL.md"
+       Expected: True
+
+  6. Verify the prompt file exists
+       Test-Path "C:\CodeApps\MDA\.github\prompts\genpage.prompt.md"
+       Expected: True
+
+  7. Verify the deployed page exists in Power Apps
+       pac model genpage list --app-id "62619b34-fd62-f111-a826-7ced8db58c46"
+       Expected: Account Grid listed with Page ID 9a3cb929-8d33-4ec9-84f8-a76e14ba3a10
+
+  8. Open the app in a browser and confirm the page loads:
+       https://dev-ppuma-5344-2025.crm5.dynamics.com/main.aspx?appid=62619b34-fd62-f111-a826-7ced8db58c46
+       Navigate to Account Grid in the sitemap — confirm the data grid appears
+
+
+────────────────────────────────────────────────────────────────────────────────
+DEMO STEPS — SHOWING THE GITHUB REPOSITORY ADAPTATION
+────────────────────────────────────────────────────────────────────────────────
+
+STEP 1: Show the original plugin on GitHub
+  - Open: https://github.com/microsoft/power-platform-skills/blob/main/plugins/model-apps/README.md
+  - Point out the installation command: /plugin marketplace add microsoft/power-platform-skills
+  - Explain: this is a Claude Code CLI command, not a VS Code command
+
+STEP 2: Show the cloned repository
+  - Open File Explorer or VS Code Explorer
+  - Navigate to: C:\CodeApps\power-platform-skills\plugins\model-apps\
+  - Show the folder structure:
+      skills/genpage/SKILL.md       ← main workflow instructions
+      agents/                       ← sub-agent definitions
+      references/rules.md           ← code generation rules
+      references/verified-icons.txt ← ~5000 verified Fluent icon names
+      samples/1-account-grid.tsx    ← reference sample
+
+STEP 3: Show the adaptation — .prompt.md file
+  - Open: C:\CodeApps\MDA\.github\prompts\genpage.prompt.md
+  - Explain: this translates the Claude Code plugin workflow into a
+    GitHub Copilot agent mode prompt
+  - Point out key sections: Phase 0 through Phase 7, and the Edit Flow
+
+STEP 4: Live demo — create a NEW page using the prompt
+
+  - Open VS Code in C:\CodeApps\MDA
+  - Open GitHub Copilot Chat (Ctrl+Shift+I)
+  - Switch to Agent mode (dropdown at top of chat panel)
+  - Type: /genpage  (or click the paperclip → Prompts → genpage)
+  - Enter a new page request, for example:
+      "Build a card gallery showing Contact records with name, email, and phone"
+  - Walk through the interactive phases:
+      • Phase 1a: watch prerequisites auto-validate
+      • Phase 1b: answer the 5 questions
+      • Phase 1c: review and approve the plan
+      • Phase 4: watch RuntimeTypes generate from live schema
+      • Phase 5: watch the .tsx file get written
+      • Phase 6: watch pac model genpage upload deploy it live
+  - Open Power Apps and show the new page in the browser
+
+STEP 5: Show the existing Account Grid page
+  - Open: https://dev-ppuma-5344-2025.crm5.dynamics.com/main.aspx?appid=62619b34-fd62-f111-a826-7ced8db58c46
+  - Navigate to Account Grid in the sitemap
+  - Demonstrate:
+      • Live Dataverse data loading
+      • Search box: type part of an account name
+      • Column sort: click "Annual Revenue" header
+      • Row click: show side panel opening
+      • Side panel: scroll through all field groups
+      • Close panel: click X button
+
+STEP 6: Show the generated source file
+  - Open: C:\CodeApps\MDA\account-grid\account-grid.tsx
+  - Highlight:
+      • Single-file architecture (all components in one .tsx)
+      • makeStyles with Fluent tokens (no hardcoded colors)
+      • dataApi.queryTable() with result.rows
+      • OData annotation for owner display name
+      • ARIA labels and keyboard handlers
+      • export default GeneratedComponent at bottom
+
+
+────────────────────────────────────────────────────────────────────────────────
+DEMO TIPS
+────────────────────────────────────────────────────────────────────────────────
+
+  - Have the browser pre-opened and logged into Power Apps before the demo
+  - Have VS Code already open with the MDA workspace
+  - Have Copilot Chat already open in Agent mode
+  - For the live page generation demo, choose a simple page (cards or list)
+    to keep the demo under 5 minutes
+  - If Copilot asks for tool approval during the demo, approve:
+      pac model ..., node ..., az ...
+  - The .claude/settings.json pre-approves these if running via Claude Code,
+    but Copilot agent mode may still ask for individual command confirmations
+
+
+────────────────────────────────────────────────────────────────────────────────
+KEY FILES REFERENCE
+────────────────────────────────────────────────────────────────────────────────
+
+  Plugin source (cloned):
+    C:\CodeApps\power-platform-skills\plugins\model-apps\
+
+  Copilot prompt (adapted):
+    C:\CodeApps\MDA\.github\prompts\genpage.prompt.md
+
+  Claude Code settings:
+    C:\CodeApps\MDA\.claude\settings.json
+
+  Generated page (Account Grid):
+    C:\CodeApps\MDA\account-grid\account-grid.tsx
+    C:\CodeApps\MDA\account-grid\RuntimeTypes.ts
+    C:\CodeApps\MDA\account-grid\genpage-plan.md
+
+  Power Apps:
+    App ID:  62619b34-fd62-f111-a826-7ced8db58c46
+    Page ID: 9a3cb929-8d33-4ec9-84f8-a76e14ba3a10
+    App URL: https://dev-ppuma-5344-2025.crm5.dynamics.com/main.aspx
+             ?appid=62619b34-fd62-f111-a826-7ced8db58c46
+
+================================================================================

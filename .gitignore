@@ -1,13 +1,12 @@
-# Auto-generated per environment — do not commit
-account-grid/RuntimeTypes.ts
-account-grid/genpage.d.ts
-account-grid/package.json
-account-grid/genpage-plan.md
+# Old example — not relevant for sharing
+account-grid/
 
-# Any future working directories follow the same pattern
-*/RuntimeTypes.ts
-*/genpage.d.ts
-*/package.json
-*/genpage-plan.md
-*/workflow-log.md
-*/entity-creation-log.md
+# OS
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+
+# PAC CLI output
+*.msapp
